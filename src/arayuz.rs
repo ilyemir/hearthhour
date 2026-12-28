@@ -73,7 +73,7 @@ const KILIFLAR: [Kilif; 5] = [
     Kilif { yazi: 0xf3e6c4, golge: 0x120f12, vurgu: 0xffc95c, ic: 0x231a2b, cubuk: [0xb5342c, 0xf08a5c, 0x6e2026], kagit: 0xe2cd9c, cizgi: 0xd0b680, kenar: 0xb48a4a, murekkep: 0x3b2418, soluk: 0x785838, kirmizi: 0x9c2b26, secili: 0xf5e2b0, cerceve: Cerceve::Altin, tip: GOTIK, alt: "A fire in the old ruins" },
     Kilif { yazi: 0xfdeccb, golge: 0x23120f, vurgu: 0xffd27c, ic: 0x6b412c, cubuk: [0xe58a62, 0xffc9a0, 0x9a4a36], kagit: 0xeadcc0, cizgi: 0xd6c3a2, kenar: 0x7fa598, murekkep: 0x40302f, soluk: 0x7b6560, kirmizi: 0xb8503c, secili: 0xf3c890, cerceve: Cerceve::Tahta, tip: KALIN, alt: "Rain outside, lamp inside" },
     Kilif { yazi: 0xf6faf4, golge: 0x080c16, vurgu: 0xffd880, ic: 0x1a3658, cubuk: [0xd65a48, 0xf6a084, 0x7a282c], kagit: 0xe8e6d4, cizgi: 0xcccdb8, kenar: 0xc9473c, murekkep: 0x1d3a58, soluk: 0x5c7480, kirmizi: 0xb93a32, secili: 0xf0cf8a, cerceve: Cerceve::Emaye, tip: KALIN, alt: "The last train is in no hurry" },
-    Kilif { yazi: 0xd8f4e6, golge: 0x060b0e, vurgu: 0xffb48a, ic: 0x0c181c, cubuk: [0x5fe0b0, 0xd8fff0, 0x2c7a62], kagit: 0x14262b, cizgi: 0x1e363b, kenar: 0xff6a4d, murekkep: 0xc9f5e2, soluk: 0x7fa8a0, kirmizi: 0xff8264, secili: 0x28514f, cerceve: Cerceve::Tup, tip: DAKTILO, alt: "Forty-second floor, rain" },
+    Kilif { yazi: 0xd8f4e6, golge: 0x060b0e, vurgu: 0xffb48a, ic: 0x0c181c, cubuk: [0x5fe0b0, 0xd8fff0, 0x2c7a62], kagit: 0x14262b, cizgi: 0x1e363b, kenar: 0xff6a4d, murekkep: 0xc9f5e2, soluk: 0x7fa8a0, kirmizi: 0xff8264, secili: 0x28514f, cerceve: Cerceve::Tup, tip: DAKTILO, alt: "Last delivery of the night" },
 ];
 
 /// Yazılana uyan dersler: (sıra, ad).
@@ -353,7 +353,7 @@ pub fn ciz(t: &mut Tuval, s: &Sayac, d: &Defter, p: &Panel, fare: (i32, i32), ke
             1 => "Break, sit by the fire",
             2 => "Break, the cat is up",
             3 => "Break, train is in",
-            4 => "Break, rain stopped",
+            4 => "Break, take a breath",
             _ => "Break, sun is up",
         }
         .to_string(),

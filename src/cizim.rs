@@ -173,28 +173,6 @@ pub fn gurultu(x: f32, y: f32) -> f32 {
     u + (a - u) * fy
 }
 
-/// Saydam katmanın boş pikseli.
-pub const BOS: Renk = 0xff00_0000;
-
-pub fn katman(g: i32, y: i32) -> Tuval {
-    let mut k = Tuval::yeni(g, y);
-    k.px.fill(BOS);
-    k
-}
-
-/// Işığı `isik` yönünden alan yuvarlak kütle. Tonlar koyudan açığa.
-pub fn elips(t: &mut Tuval, cx: f32, cy: f32, rx: f32, ry: f32, ton: &[Renk], isik: (f32, f32)) {
-    for y in (cy - ry).floor() as i32..=(cy + ry).ceil() as i32 {
-        for x in (cx - rx).floor() as i32..=(cx + rx).ceil() as i32 {
-            let (a, b) = ((x as f32 - cx) / rx, (y as f32 - cy) / ry);
-            if a * a + b * b <= 1.0 {
-                let s = 0.5 + 0.5 * (a * isik.0 + b * isik.1);
-                t.nokta(x, y, ton[((s * ton.len() as f32) as usize).min(ton.len() - 1)]);
-            }
-        }
-    }
-}
-
 /// Kalın çizgi: kol, bacak, dal. Üst kenarı açık, altı koyu ton alır.
 pub fn uzuv(t: &mut Tuval, a: (f32, f32), b: (f32, f32), kalin: f32, ton: &[Renk; 3]) {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);

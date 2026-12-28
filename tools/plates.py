@@ -114,28 +114,29 @@ roof = poly([(0, 0), (500, 0), (470, 14), (356, 104), (352, 122), (228, 140), (2
 out = ~roof & (Y < 186) & ~box(202, 100, 32, 90) & ~poly([(184, 146), (220, 141), (272, 141), (272, 153), (256, 160), (196, 160)]) & ~box(217, 160, 40, 30)
 save('station', a, [(250, out)])
 
-# --- City ---------------------------------------------------------------
-a = load('cyberpunk')
-signs = [(213,100,20,48),(238,106,22,50),(122,145,30,72),(126,224,20,32),(173,214,18,54),(237,238,28,30),(211,178,20,20),(506,94,54,56),(396,74,16,24),(416,112,16,38),(404,154,20,38),(470,222,24,56),(362,170,14,16),(422,174,14,16)]
-far = poly([(258, 0), (262, 60), (264, 145), (292, 150), (293, 212), (322, 285), (446, 285), (447, 206), (402, 204), (401, 46), (430, 0)])
-a = despeckle(a, Y < 250, 5, 9)
-for x, y, w, h in signs:
-    if x in (396, 416, 404, 362, 422):                     # small ones out in the haze
-        a = inpaint(a, box(x, y, w, h), 3); continue
-    m = box(x - 16, y - 16, w + 32, h + 32) & ~far          # wash the old glow out of the wall
-    if x > 500: m &= X > 512
-    sat = a[m].max(1).astype(int) - a[m].min(1); l = lum(a)[m]
-    c = np.minimum(l, 26 + l * .10)[:, None] * np.array([.80, 1.05, 1.14])
-    a[m] = clamp(np.where((l > 34)[:, None] | (sat > 22)[:, None], c, a[m]))
-f = a.astype(float)
-L = lum(a)[..., None] / 255
-f = (f - 20) * 1.35 + 16                                   # contrast
-f *= np.array([.86, 1.02, 1.12])                           # cold steel
-g = np.exp(-(((X - 345) / 150.) ** 2 + ((Y - 262) / 62.) ** 2))[..., None] * (Y < 288)[..., None]
-f += g * (L * 2.6 + .12) * np.array([235, 92, 62])         # sodium glow rising from the streets
-h = (np.exp(-((Y - 60) / 70.) ** 2) * np.exp(-((X - 345) / 110.) ** 2))[..., None] * np.clip(L * 6 - .6, 0, 1)
-f += h * np.array([8, 26, 34])
-save('city', clamp(f), [(250, Y < 252), (240, far & (Y < 250))])
+# --- City: tools/source/city.webp; the train and the van are lifted out so they can move
+a = np.asarray(Image.open(sys.path[0] + '/source/city.webp').convert('RGB').resize((640, 360), Image.LANCZOS)).copy()
+def cut(n, m):
+    Image.fromarray(np.dstack([a * m[..., None], m * np.uint8(255)])).save(OUT + n + '.png', optimize=True)
+train = poly([(215, 192), (219, 184), (226, 181), (320, 195), (320, 206), (300, 204), (216, 194)])
+van = poly([(228, 261), (232, 257), (231, 239), (280, 237), (296, 243), (309, 261), (309, 276), (229, 276)])
+cut('city_train', train); cut('city_van', van)
+b = a.copy()
+ys, xs = np.nonzero(train | cv2.dilate(train.astype('uint8'), np.ones((5, 5))).astype(bool))
+b[ys, xs] = a[ys - 12, xs - 103]                       # the same viaduct, one span to the left
+ys, xs = np.nonzero(cv2.dilate(van.astype('uint8'), np.ones((5, 5))).astype(bool) & (Y < 277) | box(222, 238, 14, 38) | poly([(305, 258), (329, 262), (342, 266), (342, 276), (305, 276)]))
+w = 66                                                 # clean bridge and skyline left of the van
+k = (xs - 157) % (2 * w)
+b[ys, xs] = a[ys, 157 + np.where(k < w, k, 2 * w - 1 - k)]
+a = b
+# What stays in front of anything that moves
+left = X < 84
+antenna = box(120, 222, 38, 56) & (lum(a) < 40)
+pagoda = poly([(402, 160), (406, 160), (410, 179), (459, 201), (441, 204), (441, 212), (487, 228), (487, 237), (325, 237), (325, 228), (368, 212), (368, 204), (347, 201), (397, 179)])
+people = box(388, 246, 52, 28) & (lum(a) < 36)
+signs = box(86, 108, 27, 53) | box(85, 162, 26, 46)
+far = (Y < 252) & ~left & ~signs & ~(X > 508) & ~pagoda
+save('city', a, [(250, far), (240, pagoda | antenna | signs | left | (X > 508)), (245, people)])
 
 # --- Palettes: every scene snaps to a few dozen colours, picked from its own night and dawn
 def palette(n, layers, extra, k=40):
@@ -158,4 +159,4 @@ with open(OUT + '../src/temalar/palettes.rs', 'w') as f:
     f.write(palette('knight', [((A(1, 1, 1), Z), (A(1, 1, 1), Z)), ((A(.72, .74, .85), Z), (A(1.3, 1.1, 1.1), A(20, 6, 8))), ((A(1.2, 1.15, 1.1), A(4, 5, 6)), (A(2.0, 1.35, 1.1), A(104, 60, 48)))], FLAME + ['0xf6efd8', '0x5fd8f0', '0xb8f4ff', '0x9a7cff']))
     f.write(palette('cat', [((A(1, 1, 1), Z), (A(1, 1, 1), Z)), ((A(.9, .9, 1), Z), (A(1.3, 1.1, 1.1), A(20, 6, 8))), ((A(1.15, 1.12, 1.1), A(4, 5, 6)), (A(1.5, 1.3, 1.15), A(92, 64, 60)))], ['0xffd98a', '0xe8a33a', '0xf07a8a', '0xdfe8ee', '0x8fb4d8']))
     f.write(palette('station', [((A(1, 1, 1), Z), (A(1, 1, 1), Z)), ((A(1.1, 1, 1), Z), (A(1.25, 1.05, 1.05), A(16, 4, 6))), ((A(1.35, 1.25, 1.12), A(8, 8, 8)), (A(1.5, 1.2, 1.1), A(88, 56, 52)))], ['0xad4a44', '0x83383c', '0xd2706a', '0xc7a987', '0xf3d9a0', '0xffe9b0', '0xffb95a', '0xf4f7f8', '0xe04a38', '0x2a1a18'], 38))
-    f.write(palette('city', [((A(1, 1, 1), Z), (A(1, 1, 1), Z)), ((A(.8, .8, .85), Z), (A(.85, .9, 1), Z)), ((A(1.3, 1.25, 1.2), A(6, 7, 9)), (A(1.5, 1.15, 1.05), A(72, 38, 40)))], ['0xffcf4a', '0xb08a2a', '0xff3b4e', '0xa01e34', '0x4ff0e8', '0x1f8f98', '0xc8fff8', '0xff8a5c', '0x14211f', '0x22382f', '0x3a5a48', '0x5f8468', '0x33201c', '0x553426', '0x8a5636', '0x7d5c1f', '0xffc65a', '0xffe0b0', '0xe0a67c', '0x07090e'], 34))
+    f.write(palette('city', [((A(1, 1, 1), Z), (A(1, 1, 1), Z)), ((A(1.05, 1.0, 1.0), Z), (A(1.05, 1.0, 1.0), Z)), ((A(1.25, 1.2, 1.18), A(6, 6, 8)), (A(1.35, 1.2, 1.15), A(34, 28, 32)))], ['0xffd27a', '0xffa85a', '0xff5a4a', '0x5cf2d0', '0xc8fff0', '0xfff0c8', '0xb8c4d0', '0x07090e'], 48))

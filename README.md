@@ -12,14 +12,14 @@ A small pixel art focus timer. You pick a place, light the fire and work. The ni
 | **Knight** | A campfire burns beside an old suit of armour | Dawn falls through the arch | A rune wakes in the stones |
 | **Cat** | Rain on the window, the cat sleeps | The rain stops, the cat wakes | A bulb lights on the string |
 | **Station** | Snow, and a red train that comes and goes | The train waits at the platform | A lantern lights along the edge |
-| **City** | Rain, traffic and a smoke on the balcony | The sky clears | A window lights in the tower |
+| **City** | Rain on the bridge, trains overhead, a delivery van on its rounds | The sky lightens and the van waits | A window lights in the tall tower |
 
 ![Station](docs/station.gif)
 ![City](docs/city.gif)
 ![Cat](docs/cat.gif)
 ![Lighthouse](docs/lighthouse.gif)
 
-Some things only happen now and then. Try clicking the armour, the cat, the station clock or the person on the balcony.
+Some things only happen now and then. Try clicking the armour, the cat, the station clock or the van.
 
 Each scene has its own menu frame, cursor and transition:
 
