@@ -18,7 +18,7 @@ use tuval::Tuval;
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{ElementState, MouseButton, WindowEvent},
+    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, OwnedDisplayHandle},
     keyboard::{Key, NamedKey},
     window::{CursorIcon, Fullscreen, UserAttentionType, Window, WindowId},
@@ -53,6 +53,8 @@ struct Nobet {
     gorunur: f32,
     /// Tuvalin bir pikseli ekranda kaç piksel?
     olcek: i32,
+    /// Ses kaydırıcısı sürüklenirken `(iz_x, iz_gen)`.
+    ses_surukle: Option<(i32, i32)>,
 }
 
 impl Nobet {
@@ -80,6 +82,7 @@ impl Nobet {
             son_hareket: 0,
             gorunur: 1.0,
             olcek: 1,
+            ses_surukle: None,
         }
     }
 
@@ -118,7 +121,7 @@ impl Nobet {
     fn haber(&mut self, baslik: &str, metin: &str) {
         self.dikkat = true;
         if self.defter.ses {
-            self.ses.can();
+            self.ses.can(self.defter.ses_seviye);
         }
         #[cfg(target_os = "linux")]
         if let Ok(mut c) = std::process::Command::new("notify-send").args(["-a", "Hearthhour", baslik, metin]).spawn() {
@@ -155,7 +158,7 @@ impl Nobet {
                 self.gecis = None;
             }
         }
-        let gerek = !d.fener || self.kare < self.son_hareket + CEKILME;
+        let gerek = !d.fener || self.ses_surukle.is_some() || self.kare < self.son_hareket + CEKILME;
         self.gorunur = (self.gorunur + if gerek { 0.25 } else { -0.12 }).clamp(0.0, 1.0);
     }
 
@@ -188,6 +191,17 @@ impl Nobet {
         }
     }
 
+    fn ses_ayarla(&mut self, yeni: f32, kaydet: bool) {
+        let v = yeni.clamp(0.0, 1.0);
+        self.defter.ses_seviye = v;
+        if v > 0.005 && !self.defter.ses {
+            self.defter.ses = true;
+        }
+        if kaydet {
+            self.defter.ayar_yaz();
+        }
+    }
+
     fn yap_ic(&mut self, e: Eylem) {
         match e {
             Eylem::Dugme => {
@@ -216,6 +230,10 @@ impl Nobet {
             Eylem::Ses => {
                 self.defter.ses ^= true;
                 self.defter.ayar_yaz();
+            }
+            Eylem::SesCubugu(iz_x, iz_g) => {
+                let v = (self.fare.0 - iz_x) as f32 / iz_g.max(1) as f32;
+                self.ses_ayarla(v, false);
             }
             Eylem::Tema => {
                 self.defter.tema = (self.defter.tema + 1) % temalar::ADLAR.len();
@@ -295,6 +313,14 @@ impl Nobet {
                 "d" => Eylem::DersAc,
                 "s" => Eylem::Ses,
                 "t" => Eylem::Tema,
+                "-" | "_" => {
+                    self.ses_ayarla(self.defter.ses_seviye - 0.05, true);
+                    return;
+                }
+                "+" | "=" => {
+                    self.ses_ayarla(self.defter.ses_seviye + 0.05, true);
+                    return;
+                }
                 "1" => Eylem::DuzenSec(0),
                 "2" => Eylem::DuzenSec(1),
                 "3" => Eylem::DuzenSec(2),
@@ -410,20 +436,44 @@ impl ApplicationHandler for Uygulama {
             WindowEvent::CursorMoved { position, .. } => {
                 self.fiziksel = (position.x, position.y);
                 self.fare_guncelle();
+                if let Some((iz_x, iz_g)) = self.n.ses_surukle {
+                    let v = (self.n.fare.0 - iz_x) as f32 / iz_g.max(1) as f32;
+                    self.n.ses_ayarla(v, false);
+                }
                 self.n.hareket();
             }
             WindowEvent::CursorLeft { .. } => self.n.fare = (-1, -1),
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
                 if let Some(e) = self.n.altindaki() {
+                    if let Eylem::SesCubugu(iz_x, iz_g) = e {
+                        self.n.ses_surukle = Some((iz_x, iz_g));
+                    }
                     self.n.yap(e);
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                if self.n.ses_surukle.take().is_some() {
+                    self.n.defter.ayar_yaz();
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dy = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y,
+                    MouseScrollDelta::PixelDelta(pos) => pos.y as f32 / 24.0,
+                };
+                if dy.abs() > 0.01 && self.n.panel == Panel::Yok {
+                    let adim = if dy > 0.0 { 0.03 } else { -0.03 };
+                    self.n.ses_ayarla(self.n.defter.ses_seviye + adim, true);
+                    self.n.son_hareket = self.n.kare;
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 let tam_ekran = event.logical_key == Key::Named(NamedKey::F11);
+                let ses_tusu = matches!(&event.logical_key, Key::Character(c) if matches!(c.as_str(), "-" | "_" | "+" | "="));
                 if tam_ekran && let Some((p, _)) = &self.pencere {
                     let ac = p.fullscreen().is_none().then_some(Fullscreen::Borderless(None));
                     p.set_fullscreen(ac);
-                } else if !event.repeat || matches!(self.n.panel, Panel::Dersler { .. }) {
+                } else if !event.repeat || ses_tusu || matches!(self.n.panel, Panel::Dersler { .. }) {
                     self.n.son_hareket = self.n.kare;
                     self.n.tus(&event.logical_key, event.text.as_deref());
                 }
@@ -439,7 +489,7 @@ impl ApplicationHandler for Uygulama {
             self.son = simdi;
             self.sonraki = (self.sonraki + ARALIK).max(simdi);
             self.n.ilerle();
-            self.n.ses.ilerle(self.n.defter.ses && self.n.sayac.akiyor, self.n.defter.tema);
+            self.n.ses.ilerle(self.n.defter.ses && self.n.sayac.akiyor, self.n.defter.tema, self.n.defter.ses_seviye);
             if let Some((p, _)) = &self.pencere {
                 if std::mem::take(&mut self.n.dikkat) {
                     p.request_user_attention(Some(UserAttentionType::Informational));

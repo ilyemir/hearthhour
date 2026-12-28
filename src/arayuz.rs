@@ -11,6 +11,8 @@ pub enum Eylem {
     Bitir,
     DuzenSec(usize),
     Ses,
+    /// Ses kaydırıcısı: `(iz_x, iz_gen)`.
+    SesCubugu(i32, i32),
     Tema,
     DefterAc,
     DersAc,
@@ -274,6 +276,61 @@ impl Cizer<'_> {
         self.alanlar.push((k, e));
         k.0 - 4
     }
+
+    /// Tema çerçeveli piksel ses kaydırıcısı (tıkla, sürükle veya tekerlekle çevir).
+    fn ses_cubugu(&mut self, sag: i32, y: i32, acik: bool, seviye: f32) -> i32 {
+        const G: i32 = 88;
+        const IZ_G: i32 = 48;
+        let k = (sag - G, y, G, 20);
+        self.cerceve(k.0, k.1, G, 20, self.k.ic);
+        let ust = self.ustunde(k);
+        let (iz_x, iz_y) = (k.0 + 7, y + 8);
+        let s = seviye.clamp(0.0, 1.0);
+        let dolu_g = (s * IZ_G as f32).round() as i32;
+
+        // Oyulmuş ray
+        self.t.kutu(iz_x - 1, iz_y - 1, IZ_G + 2, 6, self.k.golge);
+        self.t.kutu(iz_x, iz_y, IZ_G, 4, karistir(self.k.golge, self.k.ic, 0.45));
+        let [dolu, parlak, koyu] = self.k.cubuk;
+        if dolu_g > 0 {
+            if acik {
+                self.t.kutu(iz_x, iz_y, dolu_g, 4, dolu);
+                self.t.kutu(iz_x, iz_y, dolu_g, 1, parlak);
+                self.t.kutu(iz_x, iz_y + 3, dolu_g, 1, koyu);
+            } else {
+                self.t.kutu(iz_x, iz_y, dolu_g, 4, karistir(self.k.ic, self.k.golge, 0.35));
+            }
+        }
+        // Çeyrek çentikleri
+        for i in 1..4 {
+            self.t.kutu(iz_x + i * IZ_G / 4, iz_y, 1, 4, self.k.golge);
+        }
+        // Sürükleme topuzu
+        let tx = (iz_x + dolu_g - 2).clamp(iz_x - 1, iz_x + IZ_G - 4);
+        self.t.kutu(tx - 1, y + 4, 7, 12, self.k.golge);
+        let topuz = if !acik {
+            karistir(self.k.yazi, self.k.ic, 0.55)
+        } else if ust {
+            self.k.vurgu
+        } else {
+            self.k.yazi
+        };
+        self.t.kutu(tx, y + 5, 5, 10, topuz);
+        self.t.kutu(tx, y + 5, 5, 1, karistir(topuz, 0xffffff, 0.35));
+
+        let pct = format!("{}%", (s * 100.0).round() as u32);
+        let yazi_r = if !acik {
+            karistir(self.k.yazi, self.k.ic, 0.50)
+        } else if ust {
+            self.k.vurgu
+        } else {
+            self.k.yazi
+        };
+        let pw = yazi_gen(&pct, NORMAL);
+        self.t.yazi(k.0 + G - 5 - pw, y + 3, &pct, yazi_r, Some(self.k.golge));
+        self.alanlar.push((k, Eylem::SesCubugu(iz_x, IZ_G)));
+        k.0 - 4
+    }
 }
 
 /// Menü imleçleri: eldiven, pati, bilet, ok, el feneri.
@@ -406,11 +463,14 @@ pub fn ciz(t: &mut Tuval, s: &Sayac, d: &Defter, p: &Panel, fare: (i32, i32), ke
         let en = |s: &str| yazi_gen(s, k.tip) + 13;
         let x = 8 + en(ad);
         c.etiket(x, y - 28, ad, Eylem::Tema);
-        c.etiket(x + 4 + en(ses), y - 28, ses, Eylem::Ses);
+        let sx = x + 4 + en(ses);
+        c.etiket(sx, y - 28, ses, Eylem::Ses);
+        c.ses_cubugu(sx + 4 + 88, y - 28, d.ses, d.ses_seviye);
     } else {
         c.menu(8, my, &satir, imlec.min(satir.len() - 1), kare);
         let x = c.etiket(g - 8, y - 28, ad, Eylem::Tema);
-        c.etiket(x, y - 28, ses, Eylem::Ses);
+        let sx = c.etiket(x, y - 28, ses, Eylem::Ses);
+        c.ses_cubugu(sx, y - 28, d.ses, d.ses_seviye);
     }
     if let Some(e) = temiz {
         for j in 0..y {

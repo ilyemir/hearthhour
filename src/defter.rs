@@ -33,6 +33,7 @@ pub struct Defter {
     pub duzen: usize,
     pub tema: usize,
     pub ses: bool,
+    pub ses_seviye: f32,
 }
 
 fn veri_dizini() -> Option<PathBuf> {
@@ -62,7 +63,7 @@ impl Defter {
     /// Diske dokunmayan boş defter (test ve ekran görüntüsü için).
     pub fn bos() -> Self {
         let dersler = ["Maths", "Physics", "Reading", "Writing"].map(String::from).to_vec();
-        Defter { dizin: None, kayitlar: vec![], dersler, ders: 0, duzen: 0, tema: 0, ses: true }
+        Defter { dizin: None, kayitlar: vec![], dersler, ders: 0, duzen: 0, tema: 0, ses: true, ses_seviye: 0.45 }
     }
 
     pub fn ac() -> Self {
@@ -90,6 +91,12 @@ impl Defter {
         d.duzen = sayi("duzen").min(2);
         d.tema = sayi("tema").min(crate::temalar::ADLAR.len() - 1);
         d.ses = ayar.get("ses") != Some(&"0");
+        d.ses_seviye = ayar
+            .get("ses_seviye")
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 1.0))
+            .unwrap_or(0.45);
         // Program çalışma sürerken kapandıysa yarım kalan süreyi deftere geçir.
         if let Some(k) = oku("suren.tsv").lines().next().and_then(Kayit::oku) {
             d.ekle(k);
@@ -110,8 +117,9 @@ impl Defter {
         self.yaz(
             "ayar.txt",
             &format!(
-                "ses={}\nduzen={}\ntema={}\nders={}\ndersler={}\n",
+                "ses={}\nses_seviye={:.3}\nduzen={}\ntema={}\nders={}\ndersler={}\n",
                 self.ses as u8,
+                self.ses_seviye.clamp(0.0, 1.0),
                 self.duzen,
                 self.tema,
                 self.ders,
@@ -240,12 +248,15 @@ mod testler {
         let y = gecici("kayit");
         let mut d = Defter::dizinden(Some(y.clone()));
         d.ders_sec("İngilizce çeviri");
+        d.ses_seviye = 0.34;
+        d.ayar_yaz();
         d.calisma_ekle(1500.0);
         d.calisma_ekle(20.0); // çok kısa, yazılmamalı
         let d2 = Defter::dizinden(Some(y.clone()));
         assert_eq!(d2.kayitlar.len(), 1);
         assert_eq!((d2.kayitlar[0].saniye, d2.ders_adi()), (1500, "İngilizce çeviri"));
         assert_eq!(d2.bugun(), 1500);
+        assert!((d2.ses_seviye - 0.34).abs() < 0.002);
         fs::remove_dir_all(y).unwrap();
     }
 

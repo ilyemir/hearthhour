@@ -55,6 +55,7 @@ If you stop a block early, the break shrinks to match. Sessions under a minute a
 | Tab | Study log |
 | T | Next scene |
 | S | Sound on or off |
+| - / + | Lower or raise volume (or drag slider / mouse wheel) |
 | 1 2 3 | Choose a timer |
 | F11 | Full screen |
 

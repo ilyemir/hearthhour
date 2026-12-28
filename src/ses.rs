@@ -11,13 +11,25 @@ const ORTAM: [&[u8]; 5] = [
     include_bytes!("../assets/yagmur.ogg"),
 ];
 
-#[derive(Default)]
+/// İnsan kulağına uygun yumuşak ses eğrisi: 0..1 kaydırıcı -> gerçek kazanç.
+pub fn egri(v: f32) -> f32 {
+    let v = v.clamp(0.0, 1.0);
+    if v <= 0.001 { 0.0 } else { v.powf(2.6) * 0.65 }
+}
+
 pub struct Ses {
     cihaz: Option<(OutputStream, Sink)>,
     /// Çalmakta olan ortam sesinin teması.
     tema: Option<usize>,
     denendi: bool,
     seviye: f32,
+    son_kazanc: f32,
+}
+
+impl Default for Ses {
+    fn default() -> Self {
+        Ses { cihaz: None, tema: None, denendi: false, seviye: 0.0, son_kazanc: -1.0 }
+    }
 }
 
 impl Ses {
@@ -37,8 +49,8 @@ impl Ses {
         }
     }
 
-    /// Her karede çağrılır; ses yumuşakça açılıp kapanır.
-    pub fn ilerle(&mut self, calsin: bool, tema: usize) {
+    /// Her karede çağrılır; ses yumuşakça açılıp kapanır ve kaydırıcıyı anında izler.
+    pub fn ilerle(&mut self, calsin: bool, tema: usize, ses_seviye: f32) {
         // Tema değiştiyse önce eskisi kısılır.
         let degisecek = self.tema != Some(tema);
         let acik = calsin && !(degisecek && self.seviye > 0.0);
@@ -51,27 +63,31 @@ impl Ses {
                 self.tema = Some(tema);
                 *ortam = Sink::connect_new(c.mixer());
                 ortam.set_volume(0.0);
+                self.son_kazanc = 0.0;
                 match Decoder::new_looped(Cursor::new(ORTAM[tema])) {
                     Ok(k) => ortam.append(k),
                     Err(e) => eprintln!("Could not decode ambience: {e}"),
                 }
             }
-            if self.seviye == hedef {
-                return;
+            if self.seviye != hedef {
+                self.seviye = (self.seviye + if acik { 0.03 } else { -0.08 }).clamp(0.0, 1.0);
             }
-            self.seviye = (self.seviye + if acik { 0.03 } else { -0.08 }).clamp(0.0, 1.0);
-            ortam.set_volume(self.seviye * self.seviye * 0.7);
-            if self.seviye == 0.0 { ortam.pause() } else { ortam.play() }
+            let kazanc = self.seviye * self.seviye * egri(ses_seviye);
+            if (kazanc - self.son_kazanc).abs() > 0.0004 || self.son_kazanc < 0.0 {
+                self.son_kazanc = kazanc;
+                ortam.set_volume(kazanc);
+                if kazanc <= 0.0001 { ortam.pause() } else { ortam.play() }
+            }
         }
     }
 
-    pub fn can(&mut self) {
+    pub fn can(&mut self, ses_seviye: f32) {
         self.ac();
         if let Some((c, _)) = &self.cihaz
             && let Ok(k) = Decoder::new(Cursor::new(&include_bytes!("../assets/can.ogg")[..]))
         {
             let s = Sink::connect_new(c.mixer());
-            s.set_volume(0.6);
+            s.set_volume((egri(ses_seviye.max(0.28)) * 1.35).clamp(0.05, 0.72));
             s.append(k);
             s.detach();
         }
@@ -95,15 +111,22 @@ mod testler {
         }
     }
 
+    #[test]
+    fn ses_egrisi_yumusak_ve_artan() {
+        assert_eq!(egri(0.0), 0.0);
+        assert!(egri(0.25) > 0.0 && egri(0.25) < egri(0.50) && egri(0.50) < egri(1.0));
+        assert!(egri(0.50) > 0.07 && egri(0.50) < 0.16);
+    }
+
     /// Gerçek ses aygıtı ister: cargo test -- --ignored
     #[test]
     #[ignore]
     fn aygit_acilir() {
         let mut s = Ses::default();
-        s.can();
+        s.can(0.5);
         for tema in 0..ORTAM.len() {
             for _ in 0..24 {
-                s.ilerle(true, tema);
+                s.ilerle(true, tema, 0.5);
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             assert!(s.cihaz.is_some() && s.tema == Some(tema) && s.seviye > 0.2);
