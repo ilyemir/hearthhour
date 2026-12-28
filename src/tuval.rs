@@ -3,6 +3,9 @@ use std::{collections::HashMap, sync::LazyLock};
 
 pub type Renk = u32;
 
+/// Bu işareti taşıyan pikselin yerine sahnenin ince karesi basılır. Üstüne bir şey çizilince işaret kalkar.
+pub const INCE: Renk = 1 << 24;
+
 // Yazı tipleri
 pub const NORMAL: u8 = 0;
 pub const KALIN: u8 = 1;

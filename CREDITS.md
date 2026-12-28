@@ -2,7 +2,7 @@
 
 ## Art
 
-- **City background** is an AI-generated image made with Google Gemini for this project (`tools/source/city.webp`). `tools/plates.py` lifts the train and the van out of it so they can move.
+- **City background** is an AI-generated image made with Google Gemini for this project (`tools/source/city.webp`). `tools/plates.py` removes the painted rain and lifts out the train and the van so they can move.
 - **Knight, Cat and Station backgrounds** started as AI-generated images made for an earlier project, [vigil](https://github.com/ilyemir/vigil). `tools/plates.py` cleans them, removes objects, splits them into layers and reduces their colours.
 - **Everything that moves**, including fire, rain, snow, the train's motion, signs, traffic, runes and the dragon, is drawn by the code in `src/temalar`.
 - **The Lighthouse scene** is drawn entirely in code.

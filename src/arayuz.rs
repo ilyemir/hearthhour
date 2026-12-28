@@ -353,7 +353,7 @@ pub fn ciz(t: &mut Tuval, s: &Sayac, d: &Defter, p: &Panel, fare: (i32, i32), ke
             1 => "Break, sit by the fire",
             2 => "Break, the cat is up",
             3 => "Break, train is in",
-            4 => "Break, take a breath",
+            4 => "Break, rain stopped",
             _ => "Break, sun is up",
         }
         .to_string(),

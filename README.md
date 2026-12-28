@@ -66,11 +66,11 @@ Everything stays on your computer, in `~/.local/share/hearthhour`. The log, `def
 
 ## Under the hood
 
-Rust, drawn on the CPU at 12 frames a second, with no game engine or web view. Names and comments in the code are in Turkish.
+Rust, drawn on the CPU at 12 frames a second, with no game engine or web view. The City is painted at the full resolution of your window; the other scenes use a coarser pixel grid. Names and comments in the code are in Turkish.
 
 ```sh
 hearthhour --bench                                    # drawing cost of each scene
-hearthhour --shot 1 out.png focus 0.5 1000 480 270    # one frame, no window (scene 0 to 4)
+hearthhour --shot 1 out.png focus 0.5 1000 480 270 4  # one frame, no window (scene 0 to 4, last number is the scale)
 ```
 
 Art and sound sources are in [CREDITS.md](CREDITS.md). The code is under the [MIT licence](LICENSE).

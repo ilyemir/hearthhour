@@ -51,6 +51,8 @@ struct Nobet {
     son_hareket: u64,
     /// Menünün görünürlüğü, 0..1.
     gorunur: f32,
+    /// Tuvalin bir pikseli ekranda kaç piksel?
+    olcek: i32,
 }
 
 impl Nobet {
@@ -77,6 +79,7 @@ impl Nobet {
             menu: vec![],
             son_hareket: 0,
             gorunur: 1.0,
+            olcek: 1,
         }
     }
 
@@ -126,6 +129,7 @@ impl Nobet {
     }
 
     fn kare_ciz(&mut self, t: &mut Tuval) {
+        self.sahne.olcek_kur(self.olcek);
         self.sahne.ciz(t, &self.durum());
         let kedi = self.sahne.dokunma(t);
         (self.alanlar, self.menu) = arayuz::ciz(t, &self.sayac, &self.defter, &self.panel, self.fare, kedi, self.kare, self.imlec, self.gorunur);
@@ -342,29 +346,31 @@ impl Uygulama {
         if (self.tuval.g, self.tuval.y) != (tg, ty) {
             self.tuval = Tuval::yeni(tg, ty);
         }
+        self.n.olcek = k as i32;
         self.n.kare_ciz(&mut self.tuval);
         yuzey.resize(g, y)?;
         let mut h = yuzey.buffer_mut()?;
         let (gw, k) = (b.width as usize, k as usize);
-        for (i, satir) in h.chunks_exact_mut(gw * k).enumerate() {
-            satir_buyut(&self.tuval, i, k, &mut satir[..gw]);
-            for j in 1..k {
-                satir.copy_within(0..gw, j * gw);
-            }
+        let ince = self.n.sahne.ince();
+        for (j, satir) in h.chunks_exact_mut(gw).enumerate() {
+            satir_buyut(&self.tuval, ince.as_deref(), j, k, satir);
         }
-        let tam = b.height as usize / k;
-        for j in tam * k..b.height as usize {
-            satir_buyut(&self.tuval, tam, k, &mut h[j * gw..(j + 1) * gw]);
-        }
+        drop(ince);
         p.pre_present_notify();
         h.present()
     }
 }
 
-fn satir_buyut(t: &Tuval, y: usize, k: usize, hedef: &mut [u32]) {
+/// Ekranın `j`inci satırı: tuval büyütülür, işaretli pikseller sahnenin ince karesinden gelir.
+fn satir_buyut(t: &Tuval, ince: Option<&Tuval>, j: usize, k: usize, hedef: &mut [u32]) {
+    let y = j / k;
     let kaynak = &t.px[y * t.g as usize..(y + 1) * t.g as usize];
-    for (parca, r) in hedef.chunks_mut(k).zip(kaynak) {
-        parca.fill(*r);
+    let ince = ince.filter(|i| i.g == t.g * k as i32 && i.y == t.y * k as i32).map(|i| &i.px[j * i.g as usize..(j + 1) * i.g as usize]);
+    for (x, (parca, r)) in hedef.chunks_mut(k).zip(kaynak).enumerate() {
+        match ince {
+            Some(i) if r & tuval::INCE != 0 => parca.copy_from_slice(&i[x * k..x * k + parca.len()]),
+            _ => parca.fill(r & 0xff_ffff),
+        }
     }
 }
 
@@ -447,9 +453,11 @@ impl ApplicationHandler for Uygulama {
     }
 }
 
-/// `hearthhour --shot <theme 0-4> out.png <idle|focus|clean|paused|break|log|subject|switch> <0..1> <frame> <width> <height>`
+/// `hearthhour --shot <theme 0-4> out.png <idle|focus|clean|paused|break|log|subject|switch> <0..1> <frame> <width> <height> [scale]`
 /// Pencere açmadan tek kare çizer; görsel denetim için.
 fn goruntu(a: &[String]) -> Option<()> {
+    // Sondaki isteğe bağlı sayı ölçektir: pencerede göründüğü gibi büyütür
+    let (a, k) = if a.len() == 8 { (&a[..7], a[7].parse().ok().filter(|k| (1..=8).contains(k))?) } else { (a, 1) };
     let [tema, dosya, hal, gece, kare, g, y] = a else { return None };
     let gece: f64 = gece.parse().ok()?;
     let tema = tema.parse().ok().filter(|i| *i < temalar::ADLAR.len())?;
@@ -468,6 +476,7 @@ fn goruntu(a: &[String]) -> Option<()> {
         });
     }
     n.sayac.duzen = DUZENLER[1];
+    n.olcek = k;
     if hal != "idle" {
         n.sayac.dugme();
         n.sayac.ilerle(gece * 3000.0);
@@ -492,9 +501,13 @@ fn goruntu(a: &[String]) -> Option<()> {
         }
         n.kare_ciz(&mut t);
     }
-    let mut e = png::Encoder::new(std::fs::File::create(dosya).ok()?, t.g as u32, t.y as u32);
+    let mut buyuk = vec![0; (t.g * t.y * k * k) as usize];
+    for (j, satir) in buyuk.chunks_exact_mut((t.g * k) as usize).enumerate() {
+        satir_buyut(&t, n.sahne.ince().as_deref(), j, k as usize, satir);
+    }
+    let mut e = png::Encoder::new(std::fs::File::create(dosya).ok()?, (t.g * k) as u32, (t.y * k) as u32);
     e.set_color(png::ColorType::Rgb);
-    let v: Vec<u8> = t.px.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect();
+    let v: Vec<u8> = buyuk.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect();
     e.write_header().ok()?.write_image_data(&v).ok()
 }
 
@@ -510,6 +523,7 @@ fn olcum() {
                 n.sayac.ilerle(700.0);
             }
             n.sahne.yerles(&n.durum());
+            n.olcek = 4;
             let mut t = Tuval::yeni(480, 270);
             n.kare_ciz(&mut t);
             let bas = Instant::now();
@@ -531,7 +545,7 @@ fn main() {
     }
     if a.first().is_some_and(|k| k == "--shot") {
         if goruntu(&a[1..]).is_none() {
-            eprintln!("Usage: hearthhour --shot <theme 0-4> out.png <idle|focus|clean|paused|break|log|subject|switch> <0..1> <frame> <width> <height>");
+            eprintln!("Usage: hearthhour --shot <theme 0-4> out.png <idle|focus|clean|paused|break|log|subject|switch> <0..1> <frame> <width> <height> [scale]");
             std::process::exit(2);
         }
         return;

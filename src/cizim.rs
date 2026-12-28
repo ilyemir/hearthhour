@@ -32,6 +32,12 @@ pub trait Sahne {
     fn dokunma(&self, t: &Tuval) -> (i32, i32, i32, i32);
     fn dokun(&mut self);
     fn kare_kur(&mut self, k: u64);
+    /// Tuvalin bir pikseli ekranda kaç piksel?
+    fn olcek_kur(&mut self, _k: i32) {}
+    /// Ekran çözünürlüğünde çizen sahnelerin tam karesi.
+    fn ince(&self) -> Option<std::cell::Ref<'_, Tuval>> {
+        None
+    }
 }
 
 /// Ayın ve güneşin ekrandaki yolu (genişliğe oranla).
